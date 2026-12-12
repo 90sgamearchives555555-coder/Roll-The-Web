@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roll the Web – Fun Website Randomizer</title>
+<meta name="claude:search" content="A randomizer that sends you to a surprise fun website. Press the big button to get a random pick from a hand-picked list of games, YouTube channels, weird sites, chill spots, creative toys and explorable maps. Filter by category, browse and search the full list. Similar to The Useless Web or StumbleUpon.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fff8ef;--card:#fff;--ink:#241b3a;--mute:#6d6482;--line:#eadfce;--a:#ff5a5f;--b:#7a5cff;--c:#ffb84d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16121f;--card:#221c31;--ink:#f4efff;--mute:#a79dc0;--line:#352c4a;--a:#ff6b70;--b:#9a82ff;--c:#ffc766}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16121f;--card:#221c31;--ink:#f4efff;--mute:#a79dc0;--line:#352c4a;--a:#ff6b70;--b:#9a82ff;--c:#ffc766}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.9rem;margin:8px 0 2px;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 18px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 13px;font:inherit;font-size:.9rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{background:var(--card);border:1.5px solid var(--line);border-radius:24px;padding:22px 18px;text-align:center}
+#roll{width:100%;border:0;border-radius:18px;padding:20px;font:inherit;font-size:1.35rem;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .08s}
+#roll:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.dice{display:inline-block;margin-right:8px}
+.rolling .dice{animation:spin .5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rolling .dice{animation:none}}
+#res{min-height:150px;margin-top:20px}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--b);margin-bottom:4px}
+#res h2{margin:0;font-size:1.7rem;letter-spacing:-.01em;word-break:break-word}
+#res .dom{color:var(--mute);font-size:.9rem;margin:2px 0 8px}
+#res p{margin:0 0 16px}
+.go{display:inline-block;background:var(--c);color:#241b3a;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:14px}
+.hint{color:var(--mute);margin:0;padding-top:42px}
+.ghost{opacity:.5}
+.hist{margin:20px 0 0;color:var(--mute);font-size:.88rem}
+.hist a{color:var(--mute)}
+h3{margin:30px 0 10px;font-size:1.1rem}
+#q{width:100%;padding:11px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}
+.list{display:grid;gap:8px}
+.list a{display:block;text-decoration:none;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px}
+.list b{display:block}
+.list span{color:var(--mute);font-size:.88rem}
+footer{color:var(--mute);font-size:.8rem;margin-top:28px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>🎲 Roll the Web</h1>
+<p class="sub"><span id="n"></span> fun websites. One button. No plan.</p>
+<div class="chips" id="chips" role="group" aria-label="Category"></div>
+<div class="stage" id="stage">
+<button id="roll"><span class="dice">🎲</span>Surprise me</button>
+<div id="res" aria-live="polite"><p class="hint">Tap the button (or press space) and a random fun site appears.</p></div>
+<div class="hist" id="hist"></div>
+</div>
+<h3>Browse everything</h3>
+<input id="q" type="search" placeholder="Search sites…" aria-label="Search sites">
+<div class="list" id="list"></div>
+<footer>Sites open in a new tab. Links are not checked live, so a few may have moved on.</footer>
+</main>
+<script>
+const CATS={all:"✨ All",g:"🎮 Games",w:"🤪 Weird",c:"🌿 Chill",m:"🎨 Make",e:"🌍 Explore",l:"🧠 Learn",r:"📚 Read",y:"▶️ YouTube"};
+const D=`g|Neal.fun|https://neal.fun|Tiny interactive wonders and time-wasters
+g|Pointer Pointer|https://pointerpointer.com|Move your mouse, someone points at it
+g|Akinator|https://en.akinator.com|The genie guesses who you are thinking of
+g|Quick, Draw!|https://quickdraw.withgoogle.com|Doodle and an AI guesses in seconds
+g|2048|https://play2048.co|Slide tiles, chase the big number
+g|Little Alchemy 2|https://littlealchemy2.com|Combine elements to build the world
+g|Cookie Clicker|https://orteil.dashnet.org/cookieclicker/|Click cookies. Bake an empire
+g|Universal Paperclips|https://www.decisionproblem.com/paperclips/|An idle game that gets very strange
+g|A Dark Room|https://adarkroom.doublespeakgames.com|Text adventure that starts with a fire
+g|The Wiki Game|https://www.thewikigame.com|Race from one Wikipedia page to another
+g|ZType|https://zty.pe|Type words to shoot down spaceships
+g|TypeRacer|https://play.typeracer.com|Race others by typing fast
+g|skribbl.io|https://skribbl.io|Draw and guess with friends
+g|Gartic Phone|https://garticphone.com|Telephone, but with drawings
+g|Tetris|https://tetris.com/play-tetris|The classic, in your browser
+g|Poki|https://poki.com|A huge shelf of free browser games
+g|CrazyGames|https://www.crazygames.com|More free browser games
+g|itch.io free games|https://itch.io/games/free|Indie games, many playable instantly
+g|Agar.io|https://agar.io|Eat smaller blobs, avoid bigger ones
+g|Slither.io|https://slither.io|Snake with a worldwide crowd
+g|GeoGuessr|https://www.geoguessr.com|Dropped somewhere random. Where are you?
+g|Globle|https://globle-game.com|Guess the mystery country on a globe
+g|Worldle|https://worldle.teuteuf.fr|Guess the country from its shape
+g|Semantle|https://semantle.com|Wordle, but by meaning
+g|Wordle|https://www.nytimes.com/games/wordle|Five letters, six tries
+g|Connections|https://www.nytimes.com/games/connections|Group sixteen words into four sets
+g|Lichess|https://lichess.org|Free chess against anyone
+g|Seterra|https://www.seterra.com|Geography quizzes that turn into games
+g|Sporcle|https://www.sporcle.com|Quizzes on literally everything
+g|Jstris|https://jstris.jezevec10.com|Competitive multiplayer Tetris
+g|Cool Math Games|https://www.coolmathgames.com|Classic school-computer-lab games
+w|The Useless Web|https://theuselessweb.com|Button leads to a random silly site
+w|Hacker Typer|https://hackertyper.net|Mash keys, look like a movie hacker
+w|Eel Slap|https://eelslap.com|Slap an eel. That is the site
+w|Nyan Cat|https://www.nyan.cat|Rainbow pop-tart cat, forever
+w|Cat Bounce|https://cat-bounce.com|Cats. Bouncing
+w|This Person Does Not Exist|https://thispersondoesnotexist.com|A new AI-made face every refresh
+w|This Word Does Not Exist|https://www.thisworddoesnotexist.com|AI invents words and definitions
+w|Cameron’s World|https://www.cameronsworld.net|A time capsule of 90s web
+w|Space Jam (1996)|https://www.spacejam.com/1996/|The original site, untouched
+w|Ling’s Cars|https://www.lingscars.com|Gloriously chaotic car site
+w|Bored Button|https://www.boredbutton.com|Press it when you are bored
+w|Staggering Beauty|https://www.staggeringbeauty.com|Wiggle your mouse. Mind the worm
+w|Bongo Cat|https://bongo.cat|Cat drums along to your clicks
+w|The Onion|https://www.theonion.com|America’s finest news source
+w|xkcd random|https://xkcd.com/random/comic/|A random webcomic about science and life
+w|Boing Boing|https://boingboing.net|Weird culture and curiosities
+w|Atlas Obscura|https://www.atlasobscura.com|Odd places and hidden wonders
+w|Damn Interesting|https://www.damninteresting.com|Long, true, wonderfully odd stories
+w|Wikipedia random|https://en.wikipedia.org/wiki/Special:Random|A random article. Rabbit hole starts here
+w|wikiHow random|https://www.wikihow.com/Special:Randomizer|A random how-to you never needed
+c|Window Swap|https://www.window-swap.com|Look out someone else’s window
+c|Radio Garden|https://radio.garden|Spin the globe, hear live radio
+c|Drive & Listen|https://drivelisten.com|Cruise a city with local radio
+c|Rainy Mood|https://www.rainymood.com|Rain sounds for focus and sleep
+c|A Soft Murmur|https://asoftmurmur.com|Mix your own ambient noise
+c|myNoise|https://mynoise.net|Customizable calming soundscapes
+c|Noisli|https://www.noisli.com|Background sounds for focus
+c|Zoom Earth|https://zoom.earth|Live clouds and storms over Earth
+c|Earth Nullschool|https://earth.nullschool.net|Gorgeous live winds and ocean currents
+c|Sandspiel|https://sandspiel.club|Falling-sand sandbox, deeply relaxing
+c|This Is Sand|https://thisissand.com|Pour colorful layers of sand
+c|Weave Silk|https://www.weavesilk.com|Draw mirrored flowing silk
+c|Calm Earth cams|https://www.ocearch.org/tracker/|Track tagged sharks around the ocean
+m|Patatap|https://patatap.com|Press keys for sounds and animations
+m|Chrome Music Lab|https://musiclab.chromeexperiments.com|Play with music and sound
+m|Google Experiments|https://experiments.withgoogle.com|Creative AI and web toys
+m|AutoDraw|https://www.autodraw.com|Scribble, get a clean drawing back
+m|Pixilart|https://www.pixilart.com|Make and share pixel art
+m|Shadertoy|https://www.shadertoy.com|Mind-bending graphics written in code
+m|Coolors|https://coolors.co|Spin up color palettes
+m|Color Method|https://color.method.ac|Color-matching challenge
+m|Hooktheory|https://www.hooktheory.com/trends|Chord progressions from real songs
+e|Flightradar24|https://www.flightradar24.com|Every plane in the sky, live
+e|Light Pollution Map|https://www.lightpollutionmap.info|Find the darkest skies near you
+e|MapCrunch|https://www.mapcrunch.com|Street View from random places
+e|Google Earth|https://earth.google.com/web/|Fly anywhere on the planet
+e|Wikimedia Commons|https://commons.wikimedia.org/wiki/Special:Random|A random file from the free media library
+e|Internet Archive|https://archive.org|Old websites, books, music and video
+e|OCEARCH Tracker|https://www.ocearch.org/tracker/|Follow tagged sharks in real time
+l|The Pudding|https://pudding.cool|Visual essays on culture and data
+l|Explain the Trust Game|https://ncase.me/trust/|A playable guide to why we trust
+l|Radiolab|https://radiolab.org|Curious stories about science and life
+l|TED Talks|https://www.ted.com|Big ideas in short talks
+l|Open Culture|https://www.openculture.com|Free courses, books and films
+l|Khan Academy|https://www.khanacademy.org|Free lessons on almost anything
+l|FutureMe|https://www.futureme.org|Write a letter to your future self
+l|Wolfram Alpha|https://www.wolframalpha.com|Ask it math and science questions
+l|Today I Found Out|https://www.todayifoundout.com|Bite-sized facts and history
+r|Project Gutenberg|https://www.gutenberg.org|70,000+ free books
+r|Kottke|https://kottke.org|A long-running blog of fascinating finds
+r|Bored Panda|https://www.boredpanda.com|Photos, art and quirky lists
+r|Mental Floss|https://www.mentalfloss.com|Trivia and odd history
+r|Aeon|https://aeon.co|Thoughtful essays on big questions
+r|Longform|https://longform.org|The best long reads, curated
+r|Quanta Magazine|https://www.quantamagazine.org|Math and science explained beautifully
+r|Hacker News|https://news.ycombinator.com|Tech and curiosity from the front page
+r|Wait But Why|https://waitbutwhy.com|Long, funny, stick-figure deep dives
+g|The Password Game|https://neal.fun/password-game/|Rules get absurd fast
+g|Infinite Craft|https://neal.fun/infinite-craft/|Combine anything with anything
+g|Monkeytype|https://monkeytype.com|Minimal typing test
+g|Absurdle|https://qntm.org/files/absurdle/absurdle.html|Wordle that fights back
+g|Tradle|https://oec.world/en/tradle|Guess the country from exports
+g|Hextris|https://hextris.io|Tetris with hexagons
+g|Krunker|https://krunker.io|Fast browser shooter
+g|Shell Shockers|https://shellshock.io|Egg-based shooter
+g|Tetr.io|https://tetr.io|Multiplayer Tetris
+g|Google Feud|https://googlefeud.com|Guess autocomplete answers
+g|Codenames|https://codenames.game|Word-clue party game
+g|Sketchful|https://sketchful.io|Draw and guess online
+g|Newgrounds|https://www.newgrounds.com|Legendary Flash-era games
+g|Kongregate|https://www.kongregate.com|Huge game library
+g|Armor Games|https://armorgames.com|Free browser games
+g|Y8|https://www.y8.com|Thousands of quick games
+g|Miniclip|https://www.miniclip.com|Classic casual games
+g|Chrome Dino|https://chromedino.com|The offline runner, online
+g|Minesweeper Online|https://minesweeperonline.com|Click carefully
+g|NYT Mini Crossword|https://www.nytimes.com/crosswords/game/mini|Daily bite-size crossword
+g|Merriam-Webster Games|https://www.merriam-webster.com/games|Word games galore
+g|Lichess Puzzles|https://lichess.org/training|Endless chess puzzles
+w|Zoom Quilt|https://zoomquilt.org|Endless zooming painting
+w|Heeeeeeeeey|https://heeeeeeeey.com|You will know it when you see it
+w|Koalas to the Max|https://www.koalastothemax.com|Click to reveal a picture
+w|Million Dollar Homepage|https://www.milliondollarhomepage.com|A famous pixel-ad experiment
+w|Poolside FM|https://poolside.fm|Vaporwave radio by the pool
+w|PostSecret|https://postsecret.com|Anonymous secrets on postcards
+w|Not Always Right|https://notalwaysright.com|Customer service stories
+w|Roadside America|https://www.roadsideamerica.com|Quirky roadside attractions
+w|Museum of Bad Art|https://museumofbadart.org|Art so bad it is good
+w|Fluid Simulation|https://paveldogreat.github.io/WebGL-Fluid-Simulation/|Swirly neon fluid on touch
+w|Is It Christmas?|https://isitchristmas.com|One question, one answer
+c|Purrli|https://purrli.com|A virtual purring cat
+c|Do Nothing For 2 Minutes|https://www.donothingfor2minutes.com|Do. Nothing
+c|Pixel Thoughts|https://www.pixelthoughts.co|Clear your mind briefly
+c|The Quiet Place Project|https://thequietplaceproject.com|Quiet sounds from around the world
+c|Ambient Mixer|https://www.ambient-mixer.com|Build your own soundscape
+c|Explore Live Cams|https://explore.org/livecams|Bears, birds and puppies live
+c|Monterey Bay Aquarium Cams|https://www.montereybayaquarium.org/animals/live-cams|Jellies and sea otters live
+c|Cornell Bird Cams|https://www.allaboutbirds.org/cams/|Live nests and feeders
+c|Calm Breathe|https://www.calm.com/breathe|Guided breathing bubble
+m|Excalidraw|https://excalidraw.com|Hand-drawn style whiteboard
+m|Photopea|https://www.photopea.com|Photoshop-like editor in browser
+m|Scratch|https://scratch.mit.edu|Make games with blocks
+m|p5.js Editor|https://editor.p5js.org|Creative coding playground
+m|Bitsy|https://make.bitsy.org|Make a tiny game
+m|Twine|https://twinery.org|Build interactive stories
+m|Tinkercad|https://www.tinkercad.com|Easy 3D modeling
+m|BeepBox|https://www.beepbox.co|Write chiptune songs
+m|BandLab|https://www.bandlab.com|Free music studio
+m|Typatone|https://typatone.com|Type to make music
+m|Imgflip Meme Maker|https://imgflip.com/memegenerator|Make memes fast
+m|Craiyon|https://www.craiyon.com|Turn text into AI images
+m|Wheel of Names|https://wheelofnames.com|Spin to decide
+m|Fantasy Name Generators|https://www.fantasynamegenerators.com|Names for anything
+m|Piskel|https://www.piskelapp.com|Pixel art and sprites
+m|Learning Music|https://learningmusic.ableton.com|Make music in minutes
+m|CodePen|https://codepen.io|Browse and play with web demos
+e|Scale of the Universe|https://scaleofuniverse.com|Zoom from quarks to cosmos
+e|Solar System Scope|https://www.solarsystemscope.com|Explore planets in 3D
+e|NASA Eyes|https://eyes.nasa.gov|Ride along with spacecraft
+e|Astronomy Picture of the Day|https://apod.nasa.gov/apod/astropix.html|A new space photo daily
+e|Stellarium Web|https://stellarium-web.org|Your night sky, live
+e|Windy|https://www.windy.com|Beautiful live weather map
+e|USGS Earthquake Map|https://earthquake.usgs.gov/earthquakes/map/|Quakes happening now
+e|Google Arts & Culture|https://artsandculture.google.com|Museums from your couch
+e|The Met Collection|https://www.metmuseum.org/art/collection|Half a million artworks
+e|Rijksstudio|https://www.rijksmuseum.nl/en/rijksstudio|Dutch masters in detail
+e|Smithsonian Open Access|https://www.si.edu/openaccess|Millions of free images
+e|David Rumsey Maps|https://www.davidrumsey.com|Gorgeous old maps
+e|Our World in Data|https://ourworldindata.org|Charts about everything
+e|Gapminder|https://www.gapminder.org/tools/|Watch the world change
+e|Population Pyramid|https://www.populationpyramid.net|Countries by age over time
+e|iNaturalist|https://www.inaturalist.org|Identify nearby wildlife
+e|Zooniverse|https://www.zooniverse.org|Help real science projects
+e|Marine Traffic|https://www.marinetraffic.com|Every ship, live
+e|OpenStreetMap|https://www.openstreetmap.org|The open map of the world
+l|Ciechanowski|https://ciechanow.ski|Stunning interactive explainers
+l|Explorable Explanations|https://explorabl.es|Learn by playing
+l|Setosa|https://setosa.io/ev/|Visual explainers
+l|Red Blob Games|https://www.redblobgames.com|Interactive game-dev guides
+l|Seeing Theory|https://seeing-theory.brown.edu|Statistics, visually
+l|VisuAlgo|https://visualgo.net|Watch algorithms run
+l|Nand Game|https://nandgame.com|Build a computer from scratch
+l|Learn Git Branching|https://learngitbranching.js.org|Git as a puzzle
+l|Flexbox Froggy|https://flexboxfroggy.com|Learn CSS by helping frogs
+l|CSS Diner|https://flukeout.github.io|Learn selectors by serving food
+l|Vim Adventures|https://vim-adventures.com|Learn Vim by gaming
+l|Desmos Graphing|https://www.desmos.com/calculator|Beautiful graphing calculator
+l|PhET Simulations|https://phet.colorado.edu|Science sims to poke at
+l|Periodic Table|https://ptable.com|Interactive elements
+l|Mathigon|https://mathigon.org|Playful math lessons
+l|Etymonline|https://www.etymonline.com|Where words come from
+l|Duolingo|https://www.duolingo.com|Learn a language in bits
+l|Forvo|https://forvo.com|Hear words pronounced by natives
+l|Project Euler|https://projecteuler.net|Math and code puzzles
+r|Standard Ebooks|https://standardebooks.org|Beautifully made free ebooks
+r|The Marginalian|https://www.themarginalian.org|Books, art and big ideas
+r|Futility Closet|https://www.futilitycloset.com|Curious facts and puzzles
+r|Public Domain Review|https://publicdomainreview.org|Strange, lovely old things
+r|Letters of Note|https://lettersofnote.com|Famous letters, collected
+r|Messy Nessy Chic|https://www.messynessychic.com|Vintage and curious
+r|Arts & Letters Daily|https://www.aldaily.com|Great reads daily
+r|Paul Graham Essays|https://paulgraham.com/articles.html|Sharp essays on startups and life
+r|What If? (xkcd)|https://what-if.xkcd.com|Absurd science answers
+r|SMBC|https://www.smbc-comics.com|Smart, funny comics
+r|The Oatmeal|https://theoatmeal.com|Comics about life
+r|Dinosaur Comics|https://qwantz.com|Same panels, new jokes
+r|Existential Comics|https://existentialcomics.com|Philosophy jokes
+r|Calvin and Hobbes|https://www.gocomics.com/calvinandhobbes|Boy and tiger classic
+y|Never Gonna Give You Up|https://www.youtube.com/watch?v=dQw4w9WgXcQ|Definitely not a rickroll
+y|Vsauce|https://www.youtube.com/@Vsauce|Mind-bending questions
+y|Kurzgesagt|https://www.youtube.com/@kurzgesagt|Beautiful science animations
+y|Veritasium|https://www.youtube.com/@veritasium|Science with surprises
+y|3Blue1Brown|https://www.youtube.com/@3blue1brown|Math you can see
+y|Tom Scott|https://www.youtube.com/@TomScottGo|Fascinating facts and places
+y|Mark Rober|https://www.youtube.com/@MarkRober|Engineering gone wild
+y|MrBeast|https://www.youtube.com/@MrBeast|Giant challenges
+y|Numberphile|https://www.youtube.com/@numberphile|Numbers are cool
+y|Computerphile|https://www.youtube.com/@Computerphile|Computers explained
+y|minutephysics|https://www.youtube.com/@minutephysics|Physics, fast
+y|SmarterEveryDay|https://www.youtube.com/@smartereveryday|Curiosity and slow motion
+y|The Slow Mo Guys|https://www.youtube.com/@theslowmoguys|Everything looks better slow
+y|CGP Grey|https://www.youtube.com/@cgpgrey|Explainers on how things work
+y|Wendover Productions|https://www.youtube.com/@Wendoverproductions|How the world moves
+y|Stuff Made Here|https://www.youtube.com/@StuffMadeHere|Absurd engineering builds
+y|Colin Furze|https://www.youtube.com/@colinfurze|Wild inventions
+y|Primitive Technology|https://www.youtube.com/@PrimitiveTechnology|Building from scratch, silently
+y|Adam Neely|https://www.youtube.com/@AdamNeely|Music theory with humor
+y|RealLifeLore|https://www.youtube.com/@RealLifeLore|Geography and history
+y|Technology Connections|https://www.youtube.com/@TechnologyConnections|Everyday tech, appreciated
+y|Fireship|https://www.youtube.com/@Fireship|Code in 100 seconds
+y|The Coding Train|https://www.youtube.com/@TheCodingTrain|Creative coding, joyfully
+y|Dude Perfect|https://www.youtube.com/@DudePerfect|Trick shots and stunts
+y|Corridor Crew|https://www.youtube.com/@CorridorCrew|VFX artists react and make
+y|Binging with Babish|https://www.youtube.com/@babishculinaryuniverse|Cooking fictional foods
+y|Joshua Weissman|https://www.youtube.com/@JoshuaWeissman|Cooking, but better
+y|LegalEagle|https://www.youtube.com/@LegalEagle|A lawyer reviews movies
+y|Jet Lag: The Game|https://www.youtube.com/@jetlagthegame|Travel tag across continents
+y|Lofi Girl|https://www.youtube.com/@LofiGirl|Beats to relax and study to
+y|NileRed|https://www.youtube.com/@NileRed|Satisfying chemistry
+y|SciShow|https://www.youtube.com/@SciShow|Science news and facts
+y|CrashCourse|https://www.youtube.com/@crashcourse|Learn almost any subject
+y|TED|https://www.youtube.com/@TED|Ideas worth spreading
+y|Linus Tech Tips|https://www.youtube.com/@LinusTechTips|Tech, tested and broken
+y|MKBHD|https://www.youtube.com/@mkbhd|Tech reviews, crisply made
+y|Zach King|https://www.youtube.com/@zachking|Magic-trick illusions
+y|HowToBasic|https://www.youtube.com/@HowToBasic|Chaotic non-tutorials
+y|Internet Historian|https://www.youtube.com/@InternetHistorian|Internet history, dramatized
+y|It’s Okay To Be Smart|https://www.youtube.com/@itsokaytobesmart|Friendly science
+y|The Backyard Scientist|https://www.youtube.com/@TheBackyardScientist|Backyard experiments
+y|Captain Disillusion|https://www.youtube.com/@CaptainDisillusion|VFX myth busting
+y|Nerdwriter|https://www.youtube.com/@Nerdwriter1|Thoughtful video essays
+y|PolyMatter|https://www.youtube.com/@PolyMatter|Economics and geopolitics
+y|Tasting History|https://www.youtube.com/@TastingHistory|Cook historic recipes
+y|Good Mythical Morning|https://www.youtube.com/@GoodMythicalMorning|Daily silly challenges
+y|Smosh|https://www.youtube.com/@smosh|Sketch comedy
+y|BBC Earth|https://www.youtube.com/@bbcearth|Nature at its best
+y|National Geographic|https://www.youtube.com/@NatGeo|Wildlife and exploration
+y|The Dodo|https://www.youtube.com/@thedodo|Heartwarming animal stories
+y|NPR Tiny Desk|https://www.youtube.com/@nprmusic|Live music at a desk
+y|Epic Rap Battles|https://www.youtube.com/@ERB|History’s legends rap
+y|Pentatonix|https://www.youtube.com/@pentatonix|A cappella magic
+y|Saturday Night Live|https://www.youtube.com/@SaturdayNightLive|Sketch comedy classics
+y|The Tonight Show|https://www.youtube.com/@TheTonightShow|Late-night fun
+y|Vox|https://www.youtube.com/@Vox|News explained visually`
+.trim().split("\n").map(l=>{const[c,n,u,d]=l.split("|");return{c,n,u,d,h:u.replace(/^https?:\/\/(www\.)?/,"").split("/")[0]}});
+
+const $=id=>document.getElementById(id);
+let cat="all",bag=[],hist=[],busy=false;
+$("n").textContent=D.length;
+
+function pool(){return cat==="all"?D:D.filter(s=>s.c===cat)}
+function refill(){bag=pool().slice();for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
+function esc(s){return s.replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
+function show(s){
+ $("res").innerHTML=`<span class="tag">${esc(CATS[s.c])}</span><h2>${esc(s.n)}</h2><div class="dom">${esc(s.h)}</div><p>${esc(s.d)}</p><a class="go" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">Take me there →</a>`;
+}
+function roll(){
+ if(busy)return;busy=true;
+ if(!bag.length)refill();
+ const pick=bag.pop(),p=pool();
+ $("stage").classList.add("rolling");
+ let i=0;const t=setInterval(()=>{
+  const s=p[Math.floor(Math.random()*p.length)];
+  $("res").innerHTML=`<h2 class="ghost" style="margin-top:34px">${esc(s.n)}</h2>`;
+  if(++i>9){clearInterval(t);$("stage").classList.remove("rolling");show(pick);
+   hist.unshift(pick);hist=hist.slice(0,6);renderHist();busy=false}
+ },65);
+}
+function renderHist(){
+ $("hist").innerHTML=hist.length>1?"Recent: "+hist.slice(1).map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.n)}</a>`).join(" · "):"";
+}
+function renderChips(){
+ $("chips").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cat}">${v}</button>`).join("");
+}
+function renderList(){
+ const q=$("q").value.trim().toLowerCase();
+ const r=pool().filter(s=>!q||(s.n+s.d+s.h).toLowerCase().includes(q));
+ $("list").innerHTML=r.length?r.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(s.n)}</b><span>${esc(s.d)}</span></a>`).join(""):'<span style="color:var(--mute)">Nothing found. Try another word.</span>';
+}
+$("chips").onclick=e=>{const k=e.target.dataset.k;if(!k)return;cat=k;bag=[];renderChips();renderList()};
+$("roll").onclick=roll;
+$("q").oninput=renderList;
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!=="INPUT"&&e.target.tagName!=="BUTTON"){e.preventDefault();roll()}});
+renderChips();renderList();
+</script>
+</body>
+</html>
